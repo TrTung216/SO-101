@@ -1,0 +1,6 @@
+{
+  "source": "https://huggingface.co/LightwheelAI/leisaac_env/resolve/main/assets/robots/so101_follower.usd",
+  "sha256": "64a877c3b82cdc4a48ab8a1f321a2dd3ef7c55d4b10bce222b58c530d978ae58",
+  "configuration_reference": "https://github.com/LightwheelAI/leisaac/blob/main/source/leisaac/leisaac/assets/robots/lerobot.py",
+  "note": "Robot asset downloaded unchanged. No LeIsaac Python installation required for this scene."
+}

@@ -1,0 +1,132 @@
+﻿Isaac Lab installation - D:\SO-101
+
+Source release: Isaac Lab v2.3.1 (the core Python package reports 0.48.0)
+Isaac Sim: 5.1.0.0
+Kernel: 5.1.0.0+fastapi1204 (local compatibility build, not an NVIDIA release)
+FastAPI: 0.120.4; Starlette: 0.49.1
+h5py: 3.15.1 (avoids Kit/HDF5 DLL import conflict on Windows)
+Python: 3.11.6
+PyTorch: 2.7.0+cu128
+Torchvision: 0.22.0+cu128
+GPU: NVIDIA GeForce RTX 3050 Ti Laptop GPU, 4 GB
+
+Open an empty scene from PowerShell:
+  cd D:\SO-101
+  .\Start-IsaacLab.ps1
+
+The launcher uses DirectX 12 on Windows, one GPU, and an 800x600 render
+resolution. This avoids the Vulkan rtx.scenedb startup crash observed with
+driver 621.40. It uses fast exit on close to avoid the shutdown stall.
+
+Finite GUI/render verification (automatically closes after 60 steps):
+  .\Start-IsaacLab.ps1 -Steps 60
+
+Headless scene (runs until interrupted):
+  .\Start-IsaacLab.ps1 -Headless
+
+Finite GPU smoke test (10 steps):
+  $env:OMNI_KIT_ACCEPT_EULA = 'YES'
+  .\.venv\Scripts\python.exe scripts\smoke_isaaclab.py
+
+Verified:
+- CUDA tensor calculation succeeded.
+- Isaac Lab initialized and performed 10 physics steps on cuda:0.
+- Smoke test printed ISAACLAB_SMOKE_TEST_OK and exited with code 0.
+- Log after dependency repair: logs\verify-simulation-compat.log
+- pip check: No broken requirements found.
+- API checks passed: lifespan, JSON, validation, OpenAPI, multipart and WebSocket.
+- GUI/render check passed: DirectX 12, 60 rendered steps, exit code 0.
+- Isaac Lab tasks loaded and HDF5 write/read passed after Kit startup.
+- GUI validation log: logs\verify-gui-d3d12.log
+
+Compatibility patch:
+- Isaac Sim 5.1 pins FastAPI 0.115.7, which conflicts with the Starlette
+  0.49.1 pin in Isaac Lab. The local kernel wheel changes its dependency
+  to FastAPI 0.120.4 and adds a local version suffix.
+- All 2944 kernel runtime files are byte-for-byte identical to the original.
+- Rebuild: .\.venv\Scripts\python.exe scripts\build_kernel_compat.py
+- Provenance and SHA256 hashes: logs\kernel-compat-manifest.json
+- Original and patched wheels are retained in wheels\.
+- constraints-isaaclab.txt and scripts\finish_install.py preserve this patch.
+- Installing/upgrading NVIDIA's stock kernel may reintroduce the old pin.
+- This is a locally tested workaround, not an upstream-supported release.
+
+Limitations:
+- Normal SimulationApp.close() stalled during validation. The finite smoke
+  test and launcher use the documented close(skip_cleanup=True) fast-exit option.
+- API tests cover the framework stack, not end-to-end Isaac Sim livestreaming.
+- The machine is below the documented Isaac Sim 5.1 hardware minimum.
+  This test does not establish suitability for camera scenes or training.
+- SO-101/LeIsaac scenes and optional RL training frameworks are not installed.
+
+Reference:
+https://isaac-sim.github.io/IsaacLab/v2.3.1/source/setup/installation/pip_installation.html
+
+Exact installed packages: requirements-installed.txt
+
+SO-101 sorting scene:
+- Start-IsaacLab.ps1 now opens SO-101, a work surface, 3 dynamic objects,
+  and an open tray divided into 3 compartments.
+- Robot: fixed base, six servo joints, holds its initial pose.
+- Objects: red cube (30 mm), green cylinder (30 mm diameter, 35 mm tall),
+  blue sphere (36 mm diameter); each has mass 25 g and collision geometry.
+- Table top z = 0.04 m; tray exterior footprint approximately 24 x 12 cm.
+- Scene parameters: scripts/sorting_scene.py (SI units).
+- Source asset/provenance: assets/robots/source.json.
+- Verification: 240 rendered physics steps, exit 0; 6 joints found and all
+  3 objects settled on table. Log: logs/verify-sorting-scene.log.
+- Grasp controller, sorting policy, and reachability validation are not yet implemented.
+
+Layout update (photo reference):
+- Supersedes the earlier divided tray: now 3 separate open trays, 9 x 10 cm each.
+- White mat: 29.7 x 21 cm, top z=0.042 m; all three objects start on this mat.
+- Trays lie alongside the long edge; robot remains fixed at one side.
+- Brown table and elevated camera approximate the reference composition.
+- Dimensions are estimates; robot reachability is not yet validated.
+- Validated 180 rendered steps, exit 0; object bottom heights settled at z=0.042 m.
+- Log: logs/verify-white-mat-layout.log.
+
+Dedicated zone planner update:
+- Mapping: cube -> Zone_A_Cubes (far, red), sphere -> Zone_B_Spheres
+  (middle, blue), cylinder -> Zone_C_Cylinders (near, green).
+- scripts/sorting_planner.py shares tray positions with sorting_scene.py.
+- Distances use the robot base and actual scene zone centers, not the example distances.
+- Free spots use upright axis-aligned footprints, 3 mm clearance and a 5 mm
+  search grid, ranked far-to-near. This is a conservative heuristic, not optimal packing.
+- place_pose is the object center, not an end-effector grasp pose.
+- Planning is a preview only: no perception, IK, motion execution or obstacle clearing.
+- Occupancy/is_placed are committed only by confirm_placement after a caller
+  has verified release and settling. External movement requires refreshing occupancy.
+- Six planner tests pass: scripts/test_sorting_planner.py.
+- GUI revalidation currently blocked: D3D12 could not create a GPU device;
+  current run enumerated only AMD integrated graphics. See logs/verify-dedicated-zones.log.
+
+DEMO 1 CONTACT PICK-AND-PLACE:
+Run: powershell -ExecutionPolicy Bypass -File .\Start-IsaacLab.ps1 -PickPlace
+Headless: add -Headless. A complete trial automatically exits after settling.
+This mode implies one cube + one tray and runs a scripted joint controller,
+not a trained RL policy and not a hardware controller.
+
+Sequence: APPROACH -> DESCEND -> CLOSE -> LIFT -> TRANSFER -> LOWER ->
+RELEASE -> RETREAT -> SETTLE. Physics 60 Hz, command updates 30 Hz.
+Cube movement is produced by physical finger contact: no fixed attachment,
+object pose teleport or external force is used to fake a grasp.
+
+The original far tray at (0.35,0.095) is outside the tested top-down workspace.
+-PickPlace uses a nearer tray center (0.27,0.075); ordinary sorting scene is
+unchanged. This trial drops near (0.27,0.055). Scene uses a raised white mat.
+TCP estimate from USD finger geometry: (0.0071,0,-0.09) in gripper frame.
+FK/IK joint frames exported from the local USD: config/so101_kinematics.json.
+Arm gains in this mode: stiffness 80, damping 4, effort cap 10 Nm.
+Gripper gains: stiffness 10, damping 0.5, effort cap 0.4 Nm (SIMULATION ONLY).
+
+Validation: GUI trial completed, cube lifted from z~0.057 to ~0.119 m,
+transported, released and settled at approximately (0.2803,0.0660,0.0610).
+See logs/verify-pick-place-1.log and logs/pick-place-result.json.
+13 unit tests pass (2 IK, 5 frame contract, 6 sorting planner).
+
+Limitations: fixed initial cube pose, no perception, no generalized collision
+planning, no automatic retry, no RL training, no real-servo actuation.
+Failure to lift/transport/settle stops the sequence and returns success=false.
+Launcher checks the result JSON and returns nonzero for incomplete trials.
+A successful fixed-layout trial is not a sorting success-rate benchmark.

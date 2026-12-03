@@ -1,0 +1,78 @@
+DEMO 1 - PHAM VI VA TIEN DO (2026-12-03)
+Nguon: PRD_ ARM SO101.docx; moc Demo 1: 2026-12-14.
+Lua chon cua nguoi dung: SIM TRUOC, CHUA KET NOI ROBOT THAT.
+
+PHAM VI
+- Isaac Sim + SO-101; pick-and-place MOT cube vao MOT khay.
+- Observation la state Sim; PPO voi train/eval tach biet.
+- Physics 60 Hz; policy 30 Hz; decimation 2.
+- Vision, phan loai 3 vat, domain randomization cho Demo 2 khong thuoc dot nay.
+- Khong suy ra benchmark servo that tu tan so config mo phong.
+
+DA KIEM CHUNG
+- Contract toa do m/rad, quaternion wxyz; joint order/limits tu USD.
+- TCP GPU khop FK, sai so da do khoang 1.4e-7 m.
+- Scripted pick/place bang tiep xuc vat ly da nang va tha cube on dinh.
+  Scripted baseline khong phai policy RL hoi tu.
+- Moi truong RL mot vat, PPO, evaluation da chay tren RTX 3050 Ti.
+- GUI evaluation dung USD cloning va camera nhin ro SO-101.
+- Run cu 150 iterations: 1,228,800 steps; eval doc lap 0/20 thanh cong.
+  Bang chung: logs/runs/ppo_150_seed42_20261202/eval_best.json.
+
+DOT SUA PPO 2026-12-03
+- Dong bang observation normalization trong rollout va cac epoch PPO.
+- Kiem tra likelihood ratio truoc update phai gan 1 (sai so <= 1e-4).
+- Timeout bootstrap tu observation cuoi TRUOC auto-reset; GAE khong
+  truyen qua episode moi. Success/fall khong bootstrap.
+- Episode train moi 24 giay, so voi 8 giay cu; scripted baseline ~19 giay.
+- Best checkpoint uu tien success rate, sau do return. Day la training
+  selection, khong phai success rate tren tap evaluation.
+- Moi run co thu muc rieng, arguments, code snapshot, metrics/checkpoints.
+- 6 tests RL + 5 tests contract pass; GPU smoke 2 iterations pass,
+  co timeout o episode 1 giay de kiem tra duong bootstrap.
+- Da train 100 iterations, 819,200 steps, 128 envs, rollout 64, seed 42:
+  logs/runs/demo1_fixed_20261203
+- Khong ket luan hoi tu truoc khi co danh gia pick/place thanh cong.
+- Failure mode never_grasped hien la proxy theo do cao, khong phai
+  cam bien xac nhan tiep xuc hai ngon kep.
+
+LENH
+Scripted baseline:
+  powershell -ExecutionPolicy Bypass -File .\Start-IsaacLab.ps1 -PickPlace
+Train moi (tu tao thu muc run theo timestamp):
+  .\.venv\Scripts\python.exe scripts\train_demo1_ppo.py --headless --num_envs 128 --rollout_steps 64 --iterations 100 --episode_seconds 24 --seed 42
+Xem policy cua dot sua (sau khi co checkpoint):
+  .\.venv\Scripts\python.exe scripts\eval_demo1_ppo.py --num_envs 1 --episodes 20 --checkpoint logs\runs\demo1_fixed_20261203\checkpoints\demo1_ppo_best.pt --output logs\demo1_fixed_gui_eval.json
+Evaluation headless: them --headless; dung --num_envs 4.
+PowerShell truoc khi chay: $env:OMNI_KIT_ACCEPT_EULA = "YES"
+
+GATE DEMO 1 CHUA HOAN TAT
+- Sim: learning curve va evaluation chung minh RL pick/place mot vat hoi tu.
+  PRD khong quy dinh nguong success rate so cho Demo 1; khong lay nguong
+  >90% sorting cua Demo 2 lam ket qua/yeu cau da dat cua Demo 1.
+- Real: do moc toa do Sim/Real va bao cao sai so.
+- Real: log timestamp/tan so/jitter cua vong doc/ghi servo 30 Hz.
+  Cho ket noi follower, COM, servo ID, calibration; khong tu gia dinh.
+
+KET QUA DOT SUA 2026-12-03
+- Eval seed 1234: 0/20 thanh cong, episode 24 giay.
+- 10 outside_tray, 6 dropped_during_transfer, 2 never_grasped, 2 fell_off_table.
+- PPO replay ratio max error: 6.914e-6; smoke va train deu hoan tat.
+- Learning curve, assessment.txt va eval_best.json trong thu muc run.
+- RL CHUA HOI TU; khong chuyen sang Demo 2.
+- Huong tiep: kiem tra grasp/carry/release va reward khuyen khich giu vat
+  ngoai khay; chi tinh success pick/place khi da nang, tha va nam on dinh.
+- Return episode 24 giay khong so sanh truc tiep voi run cu 8 giay.
+
+SCRIPTED CONTROLLER - DYNAMIC TARGETS (2026-12-03)
+- PickPlace(robot, cube, pick_pos, place_pos, dt, *, place_bounds,
+  settled_z, lift_height=0.135).
+- xyz la TCP trong world frame, don vi met; place_pos la release pose,
+  settled_z la tam cube khi nam tren day khay. bounds la mien tam cube.
+- Caller Demo 1 doc cube pose sau khi settle va hinh hoc khay tu Sim.
+- Seed IK dau tien la 5 goc khop hien tai, sau do noi tiep nghiem tung pha.
+- Preflight tat ca endpoint truoc motion; seed khong dam bao tranh moi
+  configuration flip hoac va cham tren duong di.
+- 5 tests pass; GPU contact pick/place thanh cong voi target tha tinh ra
+  (0.258, 0.0605, 0.066); ket qua logs/pick-place-result.json.
+- Day la scripted baseline; chua ket noi YOLO/camera, khong phai PPO hoi tu.

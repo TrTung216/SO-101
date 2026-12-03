@@ -1,0 +1,9 @@
+﻿{
+  "schema_version": 1,
+  "units": {"length": "m", "joint_position": "rad", "quaternion": "wxyz"},
+  "control_hz": 30,
+  "physics_hz": 60,
+  "world_from_robot_base": {"translation": [0.0, 0.0, 0.04], "quaternion": [1.0, 0.0, 0.0, 0.0]},
+  "joint_order": ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper"],
+  "hardware": {"calibrated": false, "port": null, "servo_mapping": null, "note": "Servo IDs, signs and zero offsets must come from measured calibration; gripper is a joint angle, not aperture."}
+}

@@ -1,0 +1,14 @@
+.venv
+IsaacLab
+.tmp
+logs/
+wheels/
+assets/robots/*.usd
+requirements-installed.txt
+__pycache__/
+*.py[cod]
+*.pt
+*.pth
+*.ckpt
+.env
+.env.*
