@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import argparse
+import os
 import time
 from pathlib import Path
 
@@ -60,16 +62,35 @@ def build_obs(
     ).astype(np.float32)[None]
 
 
+def parse_args() -> argparse.Namespace:
+    default_port = "COM3" if os.name == "nt" else "/dev/ttyACM0"
+    p = argparse.ArgumentParser(description="Real-robot 30 Hz ONNX inference loop for SO-101.")
+    p.add_argument("--port", type=str, default=default_port, help="Serial port (e.g. COM5 on Windows, /dev/ttyACM0 on Linux).")
+    p.add_argument("--id", type=str, default="my_follower", help="LeRobot calibrated robot ID.")
+    p.add_argument("--policy", type=str, default=str(_DEPLOY_DIR / "policy.onnx"), help="Path to exported policy.onnx.")
+    p.add_argument("--max-rel-deg", type=float, default=5.0, help="Max per-step relative target in degrees (safety cap).")
+    p.add_argument("--hz", type=float, default=float(HZ), help="Control loop frequency in Hz.")
+    return p.parse_args()
+
+
 def main() -> None:
+    args = parse_args()
+    dt = 1.0 / args.hz
+
     from lerobot.robots.so101_follower import SO101Follower, SO101FollowerConfig
     from scipy.spatial.transform import Rotation
 
     kin = Kinematics()
     robot = SO101Follower(
-        SO101FollowerConfig(port="/dev/ttyACM0", id="my_follower", use_degrees=True, max_relative_target=5.0)
+        SO101FollowerConfig(
+            port=args.port,
+            id=args.id,
+            use_degrees=True,
+            max_relative_target=args.max_rel_deg,
+        )
     )
     robot.connect()
-    sess = ort.InferenceSession(str(_DEPLOY_DIR / "policy.onnx"), providers=["CPUExecutionProvider"])
+    sess = ort.InferenceSession(args.policy, providers=["CPUExecutionProvider"])
     in_name = sess.get_inputs()[0].name
 
     obs0 = robot.get_observation()
@@ -102,9 +123,9 @@ def main() -> None:
             cmd = sim_to_real(target)
             robot.send_action({f"{j}.pos": float(cmd[i]) for i, j in enumerate(JOINTS)})
 
-            if not watchdog_ok(time.perf_counter() - t_loop, DT):
+            if not watchdog_ok(time.perf_counter() - t_loop, dt):
                 break
-            t_next += DT
+            t_next += dt
             time.sleep(max(0.0, t_next - time.perf_counter()))
     except KeyboardInterrupt:
         pass
