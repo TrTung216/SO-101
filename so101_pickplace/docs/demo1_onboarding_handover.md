@@ -16,32 +16,38 @@ Trong 3 tiêu chí nghiệm thu (**Exit Criteria**) của Demo 1 trong PRD, toà
 | **2. Đồng bộ tọa độ URDF/Sim với SO-101 thật** | **Đạt ~65%** | • Đã xoay hệ tọa độ Sim khớp mặt bàn thật (`+Y` hướng ra trước, `+X` sang phải) và viết sẵn bộ tính động học thuận [`deploy/kinematics.py`](../deploy/kinematics.py) + file cấu hình [`deploy/calib_map.yaml`](../deploy/calib_map.yaml).<br>• **Cần làm tiếp:** Đo thực tế kích thước vật/khay/vùng đặt trên bàn thật và hiệu chỉnh dấu `sign` + `offset_rad` của 6 khớp trên tay SO-101 thật. |
 | **3. Vòng lặp đọc/ghi servo ổn định ở 30 Hz** | **Đạt ~50%** | • Đã viết xong runtime chạy thật [`deploy/so101_runner.py`](../deploy/so101_runner.py), khóa an toàn [`deploy/safety.py`](../deploy/safety.py) và công cụ test phần cứng [`deploy/test_hardware_30hz.py`](../deploy/test_hardware_30hz.py) (đã pass `--dry-run` ở `29.99 Hz`).<br>• **Cần làm tiếp:** Cắm cánh tay SO-101 thật qua USB-UART (`COMx`), đo benchmark 30 Hz và xuất file log nghiệm thu. |
 
-> [!TIP]
-> Chi tiết kiến trúc kỹ thuật của mô hình PPO, bộ lọc Anti-Windup và hàm thưởng đặt êm có thể đọc thêm tại [`docs/demo1_progress_report.md`](./demo1_progress_report.md).
-
 ---
 
 ## 2. Bản đồ Mã nguồn (`so101_pickplace/`) để nắm trong 5 phút
 
-```mermaid
-flowchart TD
-    ROOT["so101_pickplace/"] --> SRC["source/so101_lab/ (Môi trường Isaac Lab)"]
-    ROOT --> SCR["scripts/ (Huấn luyện, Xem GUI, Xuất ONNX)"]
-    ROOT --> DEP["deploy/ (Chạy trên Robot SO-101 thật - Không cần Isaac Sim)"]
-    ROOT --> DOC["docs/ (Báo cáo & Tài liệu kỹ thuật)"]
-
-    SRC --> S1["assets/so101.py: Cấu hình robot 6 khớp, xoay đế 180° Z"]
-    SRC --> S2["pick_place_env_cfg.py: Bàn, cube, khay, 28D/39D Obs, DR, Rewards"]
-    SRC --> S3["mdp/: actions.py (EMA + Anti-Windup), rewards.py (_placed_gently), events.py"]
-
-    SCR --> C1["train.py: Train / Resume RSL-RL PPO"]
-    SCR --> C2["play.py: Mở GUI xem trực quan policy"]
-    SCR --> C3["export_onnx.py: Xuất .pt sang deploy/policy.onnx"]
-
-    DEP --> D1["test_hardware_30hz.py: Công cụ test 30 Hz & kiểm tra góc Sim/Real"]
-    DEP --> D2["calib_map.yaml: Bảng map chiều quay (sign) & góc 0 (offset_rad)"]
-    DEP --> D3["kinematics.py + safety.py: FK độc lập & giới hạn an toàn"]
-    DEP --> D4["so101_runner.py: Vòng lặp suy luận ONNX 30 Hz trên tay thật"]
+```text
+so101_pickplace/
+├── source/so101_lab/                       # Môi trường Isaac Lab RL
+│   └── so101_lab/
+│       ├── assets/so101.py                 # Cấu hình robot 6 khớp, xoay đế 180° Z
+│       └── tasks/pick_place/
+│           ├── pick_place_env_cfg.py       # Bàn, cube, khay, 28D/39D Obs, DR, Rewards
+│           ├── agents/rsl_rl_ppo_cfg.py    # Siêu tham số RSL-RL PPO
+│           └── mdp/
+│               ├── actions.py              # Bộ lọc EMA 30 Hz + Anti-Windup kẹp
+│               ├── rewards.py              # Hàm thưởng đơn điệu + khóa _placed_gently
+│               ├── events.py               # Vùng spawn & Domain Randomization
+│               ├── observations.py         # Vector quan sát 28D/39D theo hệ đế robot
+│               └── terminations.py         # Điều kiện kết thúc thành công / rơi vật
+├── scripts/                                # Script huấn luyện, xem GUI & xuất ONNX
+│   ├── train.py                            # Train / Resume RSL-RL PPO
+│   ├── play.py                             # Mở GUI Isaac Sim xem trực quan policy
+│   ├── export_onnx.py                      # Xuất checkpoint .pt sang deploy/policy.onnx
+│   └── sysid/step_response_sim.py          # Đáp ứng bước trong Sim phục vụ SysID
+├── deploy/                                 # Chạy trên SO-101 thật (không cần Isaac Sim)
+│   ├── test_hardware_30hz.py               # Công cụ test 30 Hz & kiểm tra góc Sim/Real
+│   ├── calib_map.yaml                      # Bảng map chiều quay (sign) & góc 0 (offset_rad)
+│   ├── kinematics.py                       # Động học thuận FK 5-DOF độc lập
+│   ├── safety.py                           # Giới hạn vùng làm việc & sai số bám
+│   ├── so101_runner.py                     # Vòng lặp suy luận ONNX 30 Hz trên tay thật
+│   ├── policy.onnx                         # Model ONNX đã xuất (đạt 93.8% đặt êm)
+│   └── perception/aruco_pose.py            # Nhận diện tọa độ vật/khay bằng ArUco
+└── docs/                                   # Báo cáo tiến độ & tài liệu onboarding
 ```
 
 ### Lệnh chạy thử nhanh trên máy để hiểu hệ thống

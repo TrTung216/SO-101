@@ -16,32 +16,38 @@ Across the three **Exit Criteria** defined for Demo 1 in the PRD, the entire **I
 | **2. Synchronize URDF/Sim Coordinates with Physical SO-101** | **~65% Done** | • Sim robot base aligned to the physical desk frame (`+Y` forward, `+X` right); standalone FK in [`deploy/kinematics.py`](../deploy/kinematics.py) and joint mapping in [`deploy/calib_map.yaml`](../deploy/calib_map.yaml) implemented.<br>• **Remaining:** Measure physical object/tray/desk layout and verify 6-joint `sign` and `offset_rad` on the physical SO-101 arm. |
 | **3. Stable 30 Hz Read/Write Servo Loop** | **~50% Done** | • Real-robot runtime [`deploy/so101_runner.py`](../deploy/so101_runner.py), safety clamps [`deploy/safety.py`](../deploy/safety.py), and hardware test utility [`deploy/test_hardware_30hz.py`](../deploy/test_hardware_30hz.py) ready (passed `--dry-run` at `29.99 Hz`).<br>• **Remaining:** Connect physical SO-101 over USB-UART (`COMx`), run the 30 s closed-loop benchmark, and save the verification log. |
 
-> [!TIP]
-> For a deep dive into the PPO architecture, Gripper Anti-Windup filter, and Monotonic Gentle-Placement rewards, see [`docs/demo1_progress_report.md`](./demo1_progress_report.md).
-
 ---
 
 ## 2. 5-Minute Codebase Map (`so101_pickplace/`)
 
-```mermaid
-flowchart TD
-    ROOT["so101_pickplace/"] --> SRC["source/so101_lab/ (Isaac Lab RL Environment)"]
-    ROOT --> SCR["scripts/ (Train, Visual Play, ONNX Export)"]
-    ROOT --> DEP["deploy/ (Physical SO-101 Runtime - No Isaac Sim Needed)"]
-    ROOT --> DOC["docs/ (Progress & Onboarding Docs)"]
-
-    SRC --> S1["assets/so101.py: 6-DOF robot config, 180° Z base alignment"]
-    SRC --> S2["pick_place_env_cfg.py: Scene, 28D/39D Obs, DR, Rewards"]
-    SRC --> S3["mdp/: actions.py (EMA + Anti-Windup), rewards.py (_placed_gently), events.py"]
-
-    SCR --> C1["train.py: Train / Resume RSL-RL PPO"]
-    SCR --> C2["play.py: Visualize trained policy in Isaac Sim GUI"]
-    SCR --> C3["export_onnx.py: Export .pt checkpoint to deploy/policy.onnx"]
-
-    DEP --> D1["test_hardware_30hz.py: 30 Hz servo benchmark & Sim/Real coordinate check"]
-    DEP --> D2["calib_map.yaml: Per-joint sign (+/-1) & offset_rad mapping"]
-    DEP --> D3["kinematics.py + safety.py: Standalone 5-DOF FK & safety guardrails"]
-    DEP --> D4["so101_runner.py: 30 Hz closed-loop ONNX deployment runner"]
+```text
+so101_pickplace/
+├── source/so101_lab/                       # Isaac Lab RL environment
+│   └── so101_lab/
+│       ├── assets/so101.py                 # 6-DOF robot config, 180° Z base alignment
+│       └── tasks/pick_place/
+│           ├── pick_place_env_cfg.py       # Scene, 28D/39D Obs, DR, Rewards
+│           ├── agents/rsl_rl_ppo_cfg.py    # RSL-RL PPO hyperparameters
+│           └── mdp/
+│               ├── actions.py              # 30 Hz EMA + Gripper Anti-Windup
+│               ├── rewards.py              # Monotonic rewards + _placed_gently latch
+│               ├── events.py               # Spawn zones & Domain Randomization
+│               ├── observations.py         # Base-frame 28D/39D state builders
+│               └── terminations.py         # Success & drop terminations
+├── scripts/                                # Training, Play & Export utilities
+│   ├── train.py                            # Train / resume RSL-RL PPO
+│   ├── play.py                             # Visualize trained policy in Isaac Sim GUI
+│   ├── export_onnx.py                      # Export .pt checkpoint to deploy/policy.onnx
+│   └── sysid/step_response_sim.py          # Sim step-response reference for SysID
+├── deploy/                                 # Physical SO-101 runtime (no Isaac Sim needed)
+│   ├── test_hardware_30hz.py               # 30 Hz servo benchmark & Sim/Real coordinate check
+│   ├── calib_map.yaml                      # Per-joint sign (+/-1) & offset_rad mapping
+│   ├── kinematics.py                       # Standalone 5-DOF forward kinematics
+│   ├── safety.py                           # Workspace & tracking-error guardrails
+│   ├── so101_runner.py                     # 30 Hz closed-loop ONNX deployment runner
+│   ├── policy.onnx                         # Exported 93.8% gentle-placement policy
+│   └── perception/aruco_pose.py            # ArUco object/tray pose estimator
+└── docs/                                   # Progress reports & onboarding guides
 ```
 
 ### Quickstart Commands (Run Locally to Get Familiar)
