@@ -1,0 +1,23 @@
+# Calibration mapping template: LeRobot degrees <-> Isaac Lab sim radians
+# Populate sign (+/-1) and offset_rad after running lerobot-calibrate and step verification.
+shoulder_pan:
+  sign: 1
+  offset_rad: 0.0
+shoulder_lift:
+  sign: 1
+  offset_rad: 0.0
+elbow_flex:
+  sign: 1
+  offset_rad: 0.0
+wrist_flex:
+  sign: 1
+  offset_rad: 0.0
+wrist_roll:
+  sign: 1
+  offset_rad: 0.0
+gripper:
+  sign: 1
+  offset_rad: 0.0
+
+limits_lo: [-1.92, -1.75, -1.69, -1.66, -2.74, -0.17]
+limits_hi: [1.92, 1.75, 1.69, 1.66, 2.84, 1.75]

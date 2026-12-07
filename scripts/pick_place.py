@@ -47,22 +47,25 @@ class PickPlace:
    q=self.k.solve(point,seed);seed=q
    self.phases.append((name,np.r_[q,grip],round(duration/dt)))
   print('PICK_PLACE_PREFLIGHT_OK',flush=True)
+ @staticmethod
+ def phase_command(start,target,last,step,length):
+  u=min(1,(step+1)/(length*.8));u=u*u*(3-2*u)
+  return np.clip(start+(target-start)*u,last-.035,last+.035)
+
  def update(self):
   if self.finished:return
   name,target,length=self.phases[self.index]
   if self.steps==0:print('PICK_PLACE_PHASE:',name,flush=True)
   # Smooth joint setpoints at 30 Hz, physics at 60 Hz.
-  u=min(1,(self.steps+1)/(length*.8));u=u*u*(3-2*u)
   if self.steps%2==0:
-   cmd=self.start+(target-self.start)*u
-   cmd=np.clip(cmd,self.last-.035,self.last+.035);self.last=cmd.copy()
+   cmd=self.phase_command(self.start,target,self.last,self.steps,length);self.last=cmd.copy()
    self.robot.set_joint_position_target(torch.tensor(cmd,device=self.robot.device,dtype=torch.float32).unsqueeze(0),joint_ids=self.ids)
   self.steps+=1
   if self.steps>=length:
    p=self.cube.data.root_pos_w[0].cpu().numpy()
    q=self.robot.data.joint_pos[0,self.ids].cpu().numpy()
    tcp,_=self.k.fk(q[:5])
-   self.events.append({'phase':name,'cube':p.tolist(),'tcp':tcp.tolist(),'joints':q.tolist()})
+   self.events.append({'phase':name,'cube':p.tolist(),'cube_quat':self.cube.data.root_quat_w[0].cpu().tolist(),'tcp':tcp.tolist(),'joints':q.tolist()})
    print('PICK_PLACE_CHECK:',self.events[-1],flush=True)
    if name=='LIFT' and (p[2]<self.initial_cube_z+.035 or np.linalg.norm(p-tcp)>.045):
     self.finish(False,'Cube was not lifted securely');return

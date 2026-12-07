@@ -12,3 +12,5 @@ __pycache__/
 *.ckpt
 .env
 .env.*
+*.egg-info/
+events.out.tfevents.*
